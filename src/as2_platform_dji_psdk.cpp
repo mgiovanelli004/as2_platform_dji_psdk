@@ -64,6 +64,11 @@ DJIMatricePSDKPlatform::DJIMatricePSDKPlatform(const rclcpp::NodeOptions & optio
     "psdk_ros2/velocity_ground_fused", 10,
     std::bind(&DJIMatricePSDKPlatform::velocityCallback, this, std::placeholders::_1));
 
+  // Body angular rate (FLU, rad/s), used for the twist of the odometry
+  angular_velocity_sub_ = this->create_subscription<geometry_msgs::msg::Vector3Stamped>(
+    "psdk_ros2/angular_rate_body_raw", 10,
+    std::bind(&DJIMatricePSDKPlatform::angularVelocityCallback, this, std::placeholders::_1));
+
   gimbal_control_sub_ = this->create_subscription<as2_msgs::msg::GimbalControl>(
     "platform/gimbal/gimbal_command", 10,
     std::bind(&DJIMatricePSDKPlatform::gimbalControlCallback, this, std::placeholders::_1));
@@ -224,10 +229,14 @@ bool DJIMatricePSDKPlatform::ownSendCommand()
       }
     case as2_msgs::msg::ControlMode::HOVER:
       {
-        velocity_command.axes[0] = 0.0;  //
+        // HOVER is declared with yaw ANGLE (0b00010000) and carries no
+        // reference: send zero velocity and zero yaw rate, whatever the yaw mode
+        velocity_command.axes[0] = 0.0;
         velocity_command.axes[1] = 0.0;
         velocity_command.axes[2] = 0.0;
-        break;
+        velocity_command.axes[3] = 0.0;
+        velocity_command_pub_->publish(velocity_command);
+        return true;
       }
     case as2_msgs::msg::ControlMode::SPEED:
       {
@@ -319,10 +328,11 @@ void DJIMatricePSDKPlatform::positionFusedCallback(
   odom_msg.pose.pose.orientation.z = current_attitude_.z;
   odom_msg.pose.pose.orientation.w = current_attitude_.w;
 
-  // convert ENU to FLU
+  // convert ENU to FLU: the attitude rotates FLU into ENU, so its inverse is
+  // needed here (as2::frame::transform applies the rotation itself)
   Eigen::Vector3d vel_ENU = Eigen::Vector3d(
     current_lineal_velocity_.x, current_lineal_velocity_.y, current_lineal_velocity_.z);
-  auto flu_speed = as2::frame::transform(odom_msg.pose.pose.orientation, vel_ENU);
+  auto flu_speed = as2::frame::transformInverse(odom_msg.pose.pose.orientation, vel_ENU);
   odom_msg.twist.twist.linear.x = flu_speed.x();
   odom_msg.twist.twist.linear.y = flu_speed.y();
   odom_msg.twist.twist.linear.z = flu_speed.z();

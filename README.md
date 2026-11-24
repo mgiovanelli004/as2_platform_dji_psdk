@@ -111,6 +111,9 @@ Telemetry is capped at 50 Hz and `sensor_measurements/imu` is composed from sepa
 (no `HARD_SYNC` on these aircraft). Without GNSS and vision positioning the aircraft switches to
 ATTI mode, where the velocity commands sent by this platform are not executed.
 
+Arming calls `psdk_ros2/set_local_position_ref`, which needs valid `x_health`/`y_health` in the
+`POSITION_VO` topic: indoors this requires working vision positioning, otherwise arming fails.
+
 ## Test
 
 ```bash

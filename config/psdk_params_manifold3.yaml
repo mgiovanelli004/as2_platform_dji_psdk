@@ -23,6 +23,7 @@
     camera_frame: "camera_link"
     publish_transforms: true
 
+    # auto = composed on M4E/4T, M4D/4TD and M400 (no HARD_SYNC topic)
     imu_source: "auto"
 
     # Inside a box-* container only /workspace survives box-rm
